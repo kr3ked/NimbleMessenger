@@ -1,0 +1,320 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Nimble</title>
+<meta name="claude:search" content="Nimble — демо веб-мессенджера в тёмной монохромной теме на русском языке. Чаты, избранное, контакты, настройки и экраны регистрации. Данные хранятся в браузере.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>window.react=window.React</script>
+<script src="https://cdn.jsdelivr.net/npm/lucide-react@0.383.0/dist/umd/lucide-react.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.25.6/babel.min.js"></script>
+<style>html,body{margin:0;height:100%;background:#070708}:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}#root,#root>div{height:100%!important}</style></head><body><div id="root"></div>
+<script type="text/plain" id="src">(()=>{const {useState,useEffect,useRef}=React;const { MessageCircle, Bookmark, User, Settings, Moon, Search, Phone, MoreVertical, Paperclip, Smile, Send, Star, Bell, Lock, CirclePlus, ChevronRight, ChevronLeft, Mail, Check, CheckCheck, SquarePen, Users, UserPlus, Image: ImageIcon, Pencil, Palette, Database, Globe, CircleHelp, LogOut, X }=LucideReact;
+
+type Msg = { id: number; t: string; time: string; me?: boolean; img?: string; file?: string; chat?: string };
+type Chat = { msgs: Msg[]; unread: number; preview?: string; time?: string; muted?: boolean; blocked?: boolean };
+type Contact = { id: string; name: string; st: string; av: string };
+
+const sil = (top: string, bot: string, shape: string) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><linearGradient id="g" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bot}"/></linearGradient><rect width="100" height="100" fill="url(#g)"/>${shape}</svg>`);
+const girl = '<path fill="#1d1a1f" d="M0 70h12v-8h7v10h66v-9h15v37H0z"/><path fill="#09090b" d="M50 30c-14 0-17 13-17 25 0 14-4 20-11 45h56c-7-25-11-31-11-45 0-12-3-25-17-25z"/>';
+const man = '<circle cx="50" cy="45" r="13" fill="#0b0b0d"/><path fill="#0b0b0d" d="M24 100c0-27 12-40 26-40s26 13 26 40z"/>';
+const cat = '<path fill="#8f8073" d="M18 20l22 14h20l22-14-3 36c6 30-64 30-58 0z"/><g fill="#1c1a14"><circle cx="38" cy="52" r="5"/><circle cx="62" cy="52" r="5"/><path d="M45 64h10l-5 6z"/></g>';
+const CONTACTS: Contact[] = [
+  { id: 'anya', name: 'Аня Смирнова', st: 'онлайн', av: sil('#3d404b', '#8a6f6b', girl) },
+  { id: 'dima', name: 'Дима Кузнецов', st: 'был недавно', av: '' },
+  { id: 'kir', name: 'Кирилл', st: 'был недавно', av: sil('#7f8b95', '#2b302b', '<path fill="#343a36" d="M0 66l30-18 25 17 20-12 25 15v32H0z"/>' + man) },
+  { id: 'nastya', name: 'Настя Петрова', st: 'была 1 ч назад', av: sil('#6b6056', '#c5b6a6', cat) },
+  { id: 'max', name: 'Максим Иванов', st: 'был 2 ч назад', av: sil('#2e3038', '#191a1f', man) },
+  { id: 'sofia', name: 'София', st: 'была 3 ч назад', av: sil('#bdb4ae', '#776e69', '<circle cx="52" cy="42" r="14" fill="#d8c6b8"/><path fill="#e4ded8" d="M22 100c2-30 16-42 30-42s28 12 30 42z"/>') },
+];
+const now = () => new Date().toTimeString().slice(0, 5);
+const m = (id: number, t: string, time: string, me?: boolean): Msg => ({ id, t, time, me });
+const initial = () => ({
+  auth: 'app', login: false, email: 'anyasmirnova@gmail.com', name: 'Аня Смирнова', username: '', about: '', avatar: CONTACTS[0].av,
+  contacts: CONTACTS,
+  chats: {
+    anya: { unread: 0, preview: 'Слушаю уже второй раз. Очень наше настроение.', time: '14:20', msgs: [m(1, 'Привет!', '14:18'), m(2, 'Привет, Ань!', '14:19', true), m(3, 'Как настроение?', '14:19'), m(4, 'Отлично, а у тебя?', '14:20', true), m(5, 'Тоже отлично :)', '14:20')] },
+    dima: { unread: 2, msgs: [m(6, 'Отлично!', '13:17')] },
+    kir: { unread: 0, msgs: [m(7, 'Увидимся позже', '12:45')] },
+  } as Record<string, Chat>,
+  saved: [{ id: 8, t: 'Важное сообщение', time: '12:34' }] as Msg[],
+  prefs: { sound: false, badges: true, receipts: true, online: true, enter: true, reply: true, light: false, big: false } as Record<string, boolean>,
+});
+type State = ReturnType<typeof initial>;
+const KEY = 'nimble-v1';
+const load = (): State => { try { return { ...initial(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return initial(); } };
+
+const readFile = (f: File, done: (r: { img?: string; file?: string }) => void) => {
+  if (!f.type.startsWith('image/')) return done({ file: `${f.name} · ${Math.ceil(f.size / 1024)} КБ` });
+  const r = new FileReader();
+  r.onload = () => { const i = new window.Image(); i.onload = () => { const k = Math.min(1, 640 / Math.max(i.width, i.height)); const c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height); done({ img: c.toDataURL('image/jpeg', .8) }); }; i.src = r.result as string; };
+  r.readAsDataURL(f);
+};
+const Pick = ({ onFile, accept, className, children, label }: any) => (
+  <label className={'cursor-pointer ' + className} aria-label={label}>{children}<input type="file" accept={accept} hidden onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f, onFile); e.target.value = ''; }} /></label>
+);
+const Logo = ({ s = 28 }) => <svg className="logo" width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="#F5F5F7" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 19V5l14 14V5" /></svg>;
+const Av = ({ src, name, s = 44 }: { src: string; name: string; s?: number }) => src
+  ? <img src={src} alt={name} className="rounded-full object-cover shrink-0" style={{ width: s, height: s }} />
+  : <div className="rounded-full bg-[#222226] grid place-items-center font-semibold shrink-0" style={{ width: s, height: s, fontSize: s * .34 }}>{name.split(' ').map(w => w[0]).join('').slice(0, 2)}</div>;
+const Ic = ({ I, onClick, label, size = 21, className = '' }: any) => <button onClick={onClick} aria-label={label} title={label} className={'p-2 rounded-lg hover:bg-[#222226] text-[#c7c7cc] ' + className}><I size={size} strokeWidth={1.6} /></button>;
+const Toggle = ({ on, flip, label }: any) => <button role="switch" aria-checked={on} aria-label={label} onClick={flip} className={`w-9 h-5 rounded-full p-0.5 shrink-0 ${on ? 'bg-[#8E8E93]' : 'bg-[#2C2C30]'}`}><span className={`block w-4 h-4 rounded-full bg-[#F5F5F7] transition-transform ${on ? 'translate-x-4' : ''}`} /></button>;
+const Status = ({ st, after }: { st: string; after?: boolean }) => { const dot = <i className={`w-2 h-2 rounded-full ${st === 'онлайн' ? 'pulse bg-[#30D158]' : 'bg-[#636366]'}`} />; return <span className="flex items-center gap-1.5 text-[13px] text-[#8E8E93]">{!after && dot}{st}{after && dot}</span>; };
+const Find = ({ v, set }: any) => <div className="mx-4 mb-3 flex items-center gap-2 bg-[#1A1A1D] rounded-xl px-3 h-10 text-[#8E8E93] shrink-0"><Search size={18} strokeWidth={1.6} /><input value={v} onChange={e => set(e.target.value)} placeholder="Поиск" className="bg-transparent outline-none flex-1 min-w-0 text-[14px] text-[#F5F5F7]" /></div>;
+const Head = ({ title, back, right }: any) => <div className="h-16 shrink-0 flex items-center gap-2 px-3"><div className="w-10">{back && <Ic I={ChevronLeft} label="Назад" onClick={back} />}</div><h2 className="flex-1 text-center lg:text-left text-[17px] font-semibold">{title}</h2><div className="min-w-[40px] flex justify-end">{right}</div></div>;
+const Empty = ({ I, title, text }: any) => <div className="stg m-auto text-center px-8 max-w-sm"><I size={84} strokeWidth={1.2} className="float mx-auto text-[#636366]" /><h2 className="text-2xl font-bold mt-5 mb-2">{title}</h2><p className="text-[#8E8E93]">{text}</p></div>;
+const Card = ({ children }: any) => <div className="rounded-2xl bg-[#1A1A1D] divide-y divide-[#262629] mb-4 overflow-hidden shrink-0">{children}</div>;
+const Row = ({ I, label, value, onClick, children, className = '' }: any) => <div role="button" tabIndex={0} onClick={onClick} onKeyDown={e => e.key === 'Enter' && onClick?.()} className={'flex items-center gap-4 px-4 min-h-[52px] cursor-pointer hover:bg-[#222226] text-[14px] ' + className}>{I && <I size={20} strokeWidth={1.6} />}<span className="flex-1">{label}</span>{value !== undefined && <span className="text-[#8E8E93] truncate max-w-[55%]">{value}</span>}{children ?? <ChevronRight size={18} strokeWidth={1.6} className="text-[#8E8E93]" />}</div>;
+const primary = 'w-full h-[52px] rounded-xl bg-[#EBEBED] text-[#0D0D0F] font-semibold disabled:opacity-60';
+const second = 'h-12 px-6 rounded-xl bg-[#1A1A1D] border border-[#2C2C30] hover:bg-[#222226]';
+const field = 'flex items-center gap-3 h-14 px-4 rounded-xl bg-[#1A1A1D] border border-[#262629] focus-within:border-[#636366] text-[#8E8E93] mb-3';
+const inp = 'bg-transparent outline-none flex-1 min-w-0 text-[#F5F5F7]';
+
+function Auth({ s, up }: { s: State; up: (p: Partial<State>) => void }) {
+  const [email, setEmail] = useState(''), [code, setCode] = useState<string[]>(Array(6).fill('')), [left, setLeft] = useState(59);
+  const [name, setName] = useState(''), [user, setUser] = useState(''), [av, setAv] = useState('');
+  const cells = useRef<(HTMLInputElement | null)[]>([]);
+  useEffect(() => { if (s.auth !== 'code' || !left) return; const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t); }, [s.auth, left]);
+  const type = (i: number, raw: string) => {
+    const d = raw.replace(/\D/g, ''), next = [...code];
+    if (!d) next[i] = '';
+    else { const start = d.length >= 6 ? 0 : i; (d.length >= 6 ? d.slice(0, 6) : d.slice(-1)).split('').forEach((c, k) => next[start + k] = c); cells.current[Math.min(5, d.length >= 6 ? 5 : i + 1)]?.focus(); }
+    setCode(next);
+    if (d && next.every(Boolean)) setTimeout(() => { setCode(Array(6).fill('')); up({ auth: s.login ? 'app' : 'profile' }); }, 250);
+  };
+  const back = () => up({ auth: s.auth === 'code' ? 'email' : 'code' });
+  return <div className="fade flex-1 flex flex-col lg:flex-row min-h-0 overflow-auto overflow-x-hidden">
+    <div className={`${s.auth === 'email' ? 'flex lg:w-[43%]' : 'hidden lg:flex lg:w-[30%]'} lg:bg-[#111113] lg:border-r border-[#262629] flex-col items-center justify-center pt-16 lg:pt-0`}><Logo s={104} /><div className="text-4xl lg:text-5xl font-semibold mt-2">Nimble</div></div>
+    <div className="flex-1 relative flex justify-center lg:items-center px-6 py-10">
+      {(s.auth === 'code' || s.auth === 'profile') && <Ic I={ChevronLeft} size={28} label="Назад" onClick={back} className="absolute left-4 top-4" />}
+      <div key={s.auth + s.login} className={`scr w-full max-w-[420px] text-center ${s.auth !== 'email' ? 'pt-10 lg:pt-0' : ''}`}>
+        {s.auth === 'email' && <form className="stg" onSubmit={e => { e.preventDefault(); setLeft(59); up({ auth: 'code', email }); }}>
+          <h1 className="text-[32px] font-bold mb-2">{s.login ? 'Вход' : 'Регистрация'}</h1>
+          <p className="text-[#8E8E93] mb-8 max-w-[330px] mx-auto">{s.login ? 'Введите свой email, чтобы войти в Nimble' : 'Введите свой email, чтобы создать аккаунт в Nimble'}</p>
+          <div className={field}><Mail strokeWidth={1.6} /><input className={inp} type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Электронная почта" /></div>
+          <button className={primary}>Продолжить</button>
+          <div className="flex items-center gap-4 my-7 text-[13px] text-[#8E8E93]"><hr className="flex-1 border-[#262629]" />или<hr className="flex-1 border-[#262629]" /></div>
+          <p className="text-[#8E8E93]">{s.login ? 'Нет аккаунта?' : 'Уже есть аккаунт?'} <button type="button" className="text-[#F5F5F7] font-semibold" onClick={() => up({ login: !s.login })}>{s.login ? 'Зарегистрироваться' : 'Войти'}</button></p>
+        </form>}
+        {s.auth === 'code' && <div className="stg lg:text-left">
+          <h1 className="text-[28px] lg:text-[34px] font-bold mb-3">Код подтверждения</h1>
+          <p className="text-[#8E8E93] mb-7">Мы отправили код на вашу почту<br />{s.email}</p>
+          <div className="grid grid-cols-6 gap-2 lg:gap-3">{code.map((c, i) => <input key={i} ref={el => { cells.current[i] = el; }} autoFocus={!i} inputMode="numeric" autoComplete="one-time-code" aria-label={`Цифра ${i + 1}`} value={c} data-f={c || undefined} onChange={e => type(i, e.target.value)} onFocus={e => e.target.select()} onKeyDown={e => { if (e.key === 'Backspace' && !c && i) { type(i - 1, ''); cells.current[i - 1]?.focus(); } }} onPaste={e => { e.preventDefault(); type(i, e.clipboardData.getData('text')); }} className="w-full min-w-0 h-[72px] lg:h-24 rounded-2xl bg-[#1A1A1D] border border-[#262629] focus:border-[#636366] outline-none text-center text-3xl tabular-nums" />)}</div>
+          <p className="text-center text-[14px] text-[#8E8E93] mt-7">{left ? <>Отправить код повторно через <b key={left} className="fade inline-block text-[#F5F5F7] tabular-nums">00:{String(left).padStart(2, '0')}</b></> : <button className="text-[#F5F5F7] font-semibold" onClick={() => setLeft(59)}>Отправить код повторно</button>}</p>
+          <p className="text-center text-[12px] text-[#636366] mt-3">Демо: подойдёт любой 6-значный код</p>
+        </div>}
+        {s.auth === 'profile' && <form className="stg" onSubmit={e => { e.preventDefault(); if (name.trim()) up({ auth: 'done', name: name.trim(), username: user, avatar: av, about: '' }); }}>
+          <div className="flex flex-col lg:flex-row items-center gap-6 mb-8">
+            <div className="relative shrink-0"><div className="w-40 h-40 rounded-full bg-[#1A1A1D] border-2 border-[#2C2C30] grid place-items-center overflow-hidden">{av ? <img src={av} alt="Ваше фото" className="w-full h-full object-cover" /> : <User size={90} fill="#636366" stroke="none" />}</div><Pick accept="image/*" label="Выбрать фото" onFile={(r: any) => r.img && setAv(r.img)} className="absolute right-0 bottom-1 p-2.5 rounded-full bg-[#1A1A1D] border border-[#2C2C30]"><ImageIcon size={18} strokeWidth={1.6} /></Pick></div>
+            <div className="lg:text-left"><h1 className="text-2xl lg:text-[30px] leading-tight font-bold mb-3">Выберите имя<br />и укажите юзернейм</h1><p className="text-[#8E8E93]">Это будет видно вашим контактам в Nimble</p></div>
+          </div>
+          <div className={field}><input className={inp} required value={name} onChange={e => setName(e.target.value)} placeholder="Ваше имя" /></div>
+          <div className={field}><span className="text-xl">@</span><input className={inp} value={user} onChange={e => setUser(e.target.value.replace(/[^a-zA-Z0-9_]/g, ''))} placeholder="Ваш юзернейм (необязательно)" /></div>
+          <p className="text-[13px] text-[#8E8E93] mb-6">Другие пользователи смогут найти вас по этому имени.</p>
+          <button className={primary} disabled={!name.trim()}>Продолжить</button>
+        </form>}
+        {s.auth === 'done' && <div className="stg flex flex-col items-center gap-6 pt-12"><div className="w-32 h-32 rounded-full bg-[#1A1A1D] grid place-items-center"><Check className="draw" size={70} strokeWidth={2} /></div><h1 className="text-[30px] font-bold">Ваш аккаунт создан</h1><button className={second + ' w-full mt-20'} onClick={() => up({ auth: 'app' })}>Начать общаться</button></div>}
+      </div>
+    </div>
+  </div>;
+}
+
+const ANIM = `
+*{transition:background-color .25s,color .25s,border-color .25s,opacity .25s,visibility .25s,fill .25s,filter .4s,transform .2s cubic-bezier(.2,.8,.2,1)}
+html{scroll-behavior:smooth}
+button:active,label:active{transform:scale(.94)}[role=button]:active{transform:scale(.98)}
+button:hover>svg,label:hover>svg{transform:scale(1.12)}svg{transition:transform .2s,fill .25s}
+@keyframes fade{from{opacity:0}}@keyframes fadeOut{to{opacity:0}}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@keyframes right{from{opacity:0;transform:translateX(28px)}}@keyframes left{from{opacity:0;transform:translateX(-28px)}}
+@keyframes pop{from{opacity:0;transform:scale(.85)}}@keyframes popOut{to{opacity:0;transform:scale(.9)}}
+@keyframes gone{to{opacity:0;transform:scale(.8)}}
+@keyframes draw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #30D15899}70%,100%{box-shadow:0 0 0 6px #30D15800}}
+@keyframes dot{40%{transform:translateY(-5px);opacity:1}}@keyframes float{50%{transform:translateY(-7px)}}
+.fade{animation:fade .4s backwards}.scr{animation:right .35s cubic-bezier(.2,.8,.2,1) backwards}.scr-l{animation:left .35s cubic-bezier(.2,.8,.2,1) backwards}.rise{animation:up .35s backwards}
+.pop,input[data-f]{animation:pop .3s cubic-bezier(.3,1.5,.5,1) backwards}
+.stg>*{animation:up .4s cubic-bezier(.2,.8,.2,1) backwards}
+.stg>:nth-child(2){animation-delay:.04s}.stg>:nth-child(3){animation-delay:.08s}.stg>:nth-child(4){animation-delay:.12s}.stg>:nth-child(5){animation-delay:.16s}.stg>:nth-child(6){animation-delay:.2s}.stg>:nth-child(n+7){animation-delay:.24s}
+.msg-l{animation:left .3s backwards}.msg-r{animation:right .3s backwards}.msg.gone{animation:gone .25s forwards}
+.in{animation:pop .22s backwards}.out{animation:popOut .22s forwards;pointer-events:none}
+.ov.in{animation:fade .22s backwards}.ov.in>*{animation:pop .3s cubic-bezier(.3,1.4,.5,1) backwards}.ov.out{animation:fadeOut .22s forwards}.ov.out>*{animation:popOut .22s forwards}
+.logo path,.draw path{stroke-dasharray:60;animation:draw .9s ease backwards}
+.pulse{animation:pulse 2s infinite}.typing i{animation:dot 1s infinite;opacity:.4}.float{animation:float 4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}`;
+function Show({ when, cls, children }: { when: any; cls: string; children: () => any }) {
+  const [shown, setShown] = useState(!!when), last = useRef<any>(null);
+  if (when) last.current = children();
+  useEffect(() => { if (when) { setShown(true); return; } const t = setTimeout(() => setShown(false), 220); return () => clearTimeout(t); }, [!!when]);
+  return when || shown ? <div className={cls + (when ? ' in' : ' out')}>{last.current}</div> : null;
+}
+const NAV = [['chats', 'Чаты', MessageCircle], ['saved', 'Избранное', Bookmark], ['contacts', 'Контакты', User], ['settings', 'Настройки', Settings]] as const;
+const SET = [['profile', 'Профиль', User], ['notif', 'Уведомления', Bell], ['privacy', 'Приватность', Lock], ['chats', 'Чаты', MessageCircle], ['look', 'Внешний вид', Palette], ['storage', 'Хранилище', Database], ['lang', 'Язык', Globe], ['about', 'О приложении', CircleHelp]] as const;
+const TOGGLES: Record<string, string[][]> = { notif: [['sound', 'Звук сообщений'], ['badges', 'Счётчики непрочитанных']], privacy: [['online', 'Показывать, что я в сети'], ['receipts', 'Отметки о прочтении']], chats: [['enter', 'Отправка по Enter'], ['reply', 'Демо-ответы собеседников']], look: [['light', 'Светлая тема'], ['big', 'Крупный текст сообщений']] };
+
+function App() {
+  const [s, setS] = useState<State>(load);
+  const [tab, setTab] = useState('chats'), [cur, setCur] = useState('anya');
+  const [open, setOpen] = useState(false), [info, setInfo] = useState(false), [panel, setPanel] = useState('profile');
+  const [q, setQ] = useState(''), [inChat, setInChat] = useState<string | null>(null), [menu, setMenu] = useState(false);
+  const [text, setText] = useState(''), [att, setAtt] = useState<{ img?: string; file?: string } | null>(null), [emoji, setEmoji] = useState(false), [sel, setSel] = useState(0);
+  const [gone, setGone] = useState(0), [typing, setTyping] = useState('');
+  const vanish = (id: number, then: () => void) => { setGone(id); setTimeout(() => { then(); setGone(0); }, 250); };
+  const [modal, setModal] = useState<{ title: string; note?: string; value?: string; type?: string; ok: (v: string) => void } | null>(null);
+  const [call, setCall] = useState(false), [sec, setSec] = useState(0), [filter, setFilter] = useState('');
+  const end = useRef<HTMLDivElement>(null);
+  const up = (p: Partial<State>) => setS(o => ({ ...o, ...p }));
+  const upChat = (id: string, f: (c: Chat) => Partial<Chat>) => setS(o => { const c = o.chats[id] || { msgs: [], unread: 0 }; return { ...o, chats: { ...o.chats, [id]: { ...c, ...f(c) } } }; });
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { setModal({ title: 'Хранилище переполнено', note: 'Очистите кэш в настройках, иначе новые данные не сохранятся.', ok: () => {} }); } }, [s]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [s.chats[cur]?.msgs.length, s.saved.length, cur, open, tab, typing]);
+  useEffect(() => { if (!call) return; setSec(0); const t = setInterval(() => setSec(x => x + 1), 1000); return () => clearInterval(t); }, [call]);
+
+  const P = s.prefs, flip = (k: string) => up({ prefs: { ...P, [k]: !P[k] } });
+  const person = s.contacts.find(c => c.id === cur) || s.contacts[0];
+  const chat: Chat = s.chats[cur] || { msgs: [], unread: 0 };
+  const go = (t: string) => { setTab(t); setQ(''); setOpen(false); setInfo(false); setFilter(''); setText(''); setAtt(null); setEmoji(false); };
+  const openChat = (id: string) => { go('chats'); setCur(id); setOpen(true); setInChat(null); upChat(id, () => ({ unread: 0 })); };
+  const openSaved = (chatId = '') => { go('saved'); setFilter(chatId); setOpen(true); };
+  const save = (x: Msg) => { setS(o => o.saved.some(y => y.id === x.id) ? o : { ...o, saved: [...o.saved, { ...x, me: false, chat: cur }] }); setSel(0); };
+  const beep = () => { try { const a = new AudioContext(), o = a.createOscillator(), g = a.createGain(); g.gain.value = .05; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .1); } catch {} };
+  const send = () => {
+    if (!text.trim() && !att) return;
+    const msg: Msg = { id: Date.now(), t: text.trim(), time: now(), me: true, ...att };
+    setText(''); setAtt(null); setEmoji(false);
+    if (tab === 'saved') return up({ saved: [...s.saved, { ...msg, me: false, chat: filter || undefined }] });
+    const id = cur, muted = chat.muted;
+    upChat(id, c => ({ msgs: [...c.msgs, msg], preview: undefined }));
+    if (P.reply) setTyping(id);
+    if (P.reply) setTimeout(() => { setTyping(''); upChat(id, c => c.blocked ? {} : { msgs: [...c.msgs, m(Date.now(), ['Поняла тебя :)', 'Здорово!', 'Хорошо, договорились', 'Расскажешь подробнее?'][c.msgs.length % 4], now())], preview: undefined }); if (P.sound && !muted) beep(); }, 1200);
+  };
+  const edit = (title: string, key: 'name' | 'about' | 'email') => setModal({ title, value: s[key], type: key === 'email' ? 'email' : 'text', ok: v => { if (key === 'about' || v.trim()) up({ [key]: v.trim() }); } });
+  const logout = () => { up({ auth: 'email', login: false }); go('chats'); setPanel('profile'); };
+  const addContact = () => setModal({ title: 'Новый контакт', value: '', ok: v => { if (v.trim()) up({ contacts: [...s.contacts, { id: 'c' + Date.now(), name: v.trim(), st: 'был недавно', av: '' }] }); } });
+
+  const bubble = (x: Msg, saved?: boolean) => <div key={x.id} className={`msg group flex items-center gap-1 ${x.me ? 'msg-r flex-row-reverse' : 'msg-l'} ${gone === x.id || gone === -1 ? 'gone' : ''}`}>
+    <div onClick={() => setSel(sel === x.id ? 0 : x.id)} onContextMenu={e => { if (!saved) { e.preventDefault(); save(x); } }} className={`max-w-[80%] rounded-2xl px-3.5 py-2 ${x.me ? 'bg-[#222226]' : 'bg-[#1A1A1D]'} ${P.big ? 'text-[17px]' : 'text-[14px]'}`}>
+      {x.img && <img src={x.img} alt="Вложение" className="rounded-xl max-h-60 mb-1" />}{x.file && <div className="flex gap-2 items-center"><Paperclip size={16} />{x.file}</div>}
+      <span className="whitespace-pre-wrap break-words mr-2">{x.t}</span><span className="inline-flex items-center gap-1 float-right mt-1.5 text-[11px] text-[#8E8E93] tabular-nums">{x.time}{x.me && (P.receipts ? <CheckCheck size={14} /> : <Check size={14} />)}</span>
+    </div>
+    <Ic I={saved ? X : Bookmark} size={15} label={saved ? 'Удалить' : s.saved.some(y => y.id === x.id) ? 'Уже в избранном' : 'В избранное'} onClick={() => saved ? vanish(x.id, () => setS(o => ({ ...o, saved: o.saved.filter(y => y.id !== x.id) }))) : save(x)} className={sel === x.id ? '' : 'invisible group-hover:visible'} />
+  </div>;
+
+  const composer = <div className="shrink-0 p-3 border-t border-[#262629] relative">
+    <Show when={emoji} cls="origin-bottom-right absolute bottom-full right-3 grid grid-cols-6 gap-1 p-2 rounded-2xl bg-[#1A1A1D] border border-[#2C2C30] text-2xl">{() => '😀 😂 😊 😍 😎 🤔 😢 😡 👍 👎 👏 🙏 🔥 ❤️ 🎉 ✨ 🎧 ☕'.split(' ').map(e => <button key={e} className="p-1 hover:scale-125" onClick={() => setText(text + e)}>{e}</button>)}</Show>
+    {att && <div className="rise flex items-center gap-2 mb-2 text-[13px]">{att.img ? <img src={att.img} alt="Превью" className="h-16 rounded-lg" /> : att.file}<Ic I={X} label="Убрать вложение" onClick={() => setAtt(null)} /></div>}
+    <div className="flex items-center gap-1 rounded-2xl bg-[#1A1A1D] px-2 py-1.5">
+      <Pick label="Прикрепить файл" onFile={setAtt} className="p-2 text-[#c7c7cc]"><Paperclip size={21} strokeWidth={1.6} /></Pick>
+      <textarea rows={1} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && P.enter && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} placeholder="Написать сообщение..." className={inp + ' resize-none text-[14px] py-1.5'} />
+      <Ic I={Smile} label="Эмодзи" onClick={() => setEmoji(!emoji)} /><Ic I={Send} label="Отправить" onClick={send} />
+    </div>
+  </div>;
+
+  const actions = <>
+    <Row I={Star} label="Избранное" onClick={() => openSaved(cur)}><span /></Row>
+    <Row I={Bell} label="Уведомления" onClick={() => upChat(cur, c => ({ muted: !c.muted }))}><Toggle on={!chat.muted} label="Уведомления" flip={(e: any) => { e.stopPropagation(); upChat(cur, c => ({ muted: !c.muted })); }} /></Row>
+    <Row I={Lock} label="Приватность" onClick={() => setModal({ title: 'Приватность', note: 'Переписка хранится только в этом браузере и никуда не передаётся.', ok: () => {} })}><span /></Row>
+    <Row I={CirclePlus} label={chat.blocked ? 'Разблокировать' : 'Заблокировать'} onClick={() => upChat(cur, c => ({ blocked: !c.blocked }))}><span /></Row>
+  </>;
+  const profile = <><Av src={person.av} name={person.name} s={132} /><h3 className="text-xl font-bold mt-5 mb-1">{person.name}</h3><Status st={person.st} after /></>;
+
+  const found = (str: string) => str.toLowerCase().includes(q.toLowerCase());
+  const preview = (c: Chat) => c.preview || c.msgs.at(-1)?.t || (c.msgs.length ? 'Вложение' : 'Нет сообщений');
+  const chatTime = (c: Chat) => c.preview ? c.time : c.msgs.at(-1)?.time;
+  const list = s.contacts.filter(c => s.chats[c.id] && (found(c.name) || s.chats[c.id].msgs.some(x => found(x.t)) || found(s.chats[c.id].preview || '')))
+    .sort((a, b) => (chatTime(s.chats[b.id]) || '').localeCompare(chatTime(s.chats[a.id]) || ''));
+  const savedShown = s.saved.filter(x => !filter || x.chat === filter);
+  const me = <Av src={s.avatar} name={s.name} s={96} />;
+
+  const panelBody = panel === 'profile' ? <>
+    <div className="flex flex-col sm:flex-row items-center gap-6 mb-6">
+      <div className="relative">{<Av src={s.avatar} name={s.name} s={144} />}<Pick accept="image/*" label="Редактировать фото" onFile={(r: any) => r.img && up({ avatar: r.img })} className="absolute right-0 bottom-1 p-2.5 rounded-full bg-[#222226]"><Pencil size={17} strokeWidth={1.6} /></Pick></div>
+      <div className="flex-1 w-full max-w-xs text-center sm:text-left"><h3 className="text-2xl font-bold">{s.name}</h3>{s.username && <p className="text-[#8E8E93]">@{s.username}</p>}<div className="flex justify-center sm:justify-start my-2">{P.online && <Status st="онлайн" />}</div><Pick accept="image/*" onFile={(r: any) => r.img && up({ avatar: r.img })} className={second + ' flex items-center justify-center'}>Изменить фото</Pick></div>
+    </div>
+    <Card><Row label="Имя" value={s.name} onClick={() => edit('Имя', 'name')} /><Row label="О себе" value={s.about || 'Не указано'} onClick={() => edit('О себе', 'about')} /></Card>
+    <Card><Row I={Mail} label="Почта" value={s.email} onClick={() => edit('Почта', 'email')} /><Row I={Lock} label="Сменить почту" onClick={() => edit('Сменить почту', 'email')} /></Card>
+    <Card><Row I={LogOut} label="Выйти из аккаунта" className="text-[#FF453A]" onClick={logout}><span /></Row></Card>
+  </> : TOGGLES[panel] ? <Card>{TOGGLES[panel].map(([k, l]) => <Row key={k} label={l} onClick={() => flip(k)}><Toggle on={P[k]} label={l} flip={(e: any) => { e.stopPropagation(); flip(k); }} /></Row>)}</Card>
+    : panel === 'storage' ? <><Card><Row label="Занято в браузере" value={`${(JSON.stringify(s).length / 1024).toFixed(1)} КБ`}><span /></Row></Card><Card>
+      <Row label="Очистить кэш вложений" onClick={() => setModal({ title: 'Очистить кэш?', note: 'Фото и файлы из сообщений будут удалены, текст останется.', ok: () => { const c = (x: Msg) => ({ ...x, img: undefined, file: undefined, t: x.t || 'Вложение удалено' }); up({ saved: s.saved.map(c), chats: Object.fromEntries(Object.entries(s.chats).map(([k, v]) => [k, { ...v, msgs: v.msgs.map(c) }])) }); } })} />
+      <Row label="Сбросить все данные" className="text-[#FF453A]" onClick={() => setModal({ title: 'Сбросить все данные?', note: 'Чаты, контакты и профиль вернутся к начальным.', ok: () => setS(initial()) })} /></Card></>
+    : panel === 'lang' ? <Card><Row label="Русский"><Check size={18} /></Row></Card>
+    : <Card><div className="p-5 text-center"><div className="flex justify-center"><Logo s={56} /></div><h3 className="font-semibold text-lg">Nimble 1.0</h3><p className="text-[#8E8E93] text-sm">Минималистичный мессенджер. Демо-версия: все данные хранятся на этом устройстве.</p></div></Card>;
+
+  const hideTabs = open && (tab === 'chats' || (tab === 'saved'));
+  return <div className="h-[100dvh] bg-[#070708] text-[#F5F5F7] flex items-center justify-center lg:p-6" style={{ fontFamily: 'Inter, system-ui, sans-serif', filter: P.light ? 'invert(.93) hue-rotate(180deg)' : 'invert(0) hue-rotate(0deg)' }}>
+    <style>{`@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');${P.light ? 'img{filter:invert(1) hue-rotate(180deg)}' : ''}button:focus-visible,[role=button]:focus-visible{outline:2px solid #8E8E93;outline-offset:-2px}`}</style>
+    <style>{ANIM}</style>
+    <div className="fade relative w-full h-full lg:max-w-[1200px] lg:max-h-[780px] bg-[#0D0D0F] lg:rounded-[16px] lg:border border-[#242426] overflow-hidden flex flex-col lg:flex-row">
+      {s.auth !== 'app' ? <Auth s={s} up={up} /> : <>
+        <nav className="stg hidden lg:flex w-16 shrink-0 flex-col items-center gap-2 bg-[#111113] border-r border-[#262629] pt-10 pb-6">
+          <div className="mb-6"><Logo /></div>
+          {NAV.map(([k, l, I]) => <button key={k} aria-label={l} title={l} onClick={() => go(k)} className={`p-3 rounded-xl ${tab === k ? 'bg-[#222226] text-[#F5F5F7]' : 'text-[#8E8E93]'}`}><I size={23} strokeWidth={1.6} fill={tab === k && k !== 'settings' ? 'currentColor' : 'none'} className={tab === k ? 'pop' : ''} /></button>)}
+          <Ic I={Moon} label="Сменить тему" onClick={() => flip('light')} className="mt-auto" />
+        </nav>
+
+        <aside className={`scr-l ${open || info ? 'hidden lg:flex' : 'flex'} flex-col min-h-0 flex-1 lg:flex-none lg:w-[300px] lg:bg-[#111113] lg:border-r border-[#262629]`}>
+          <div className="h-[72px] shrink-0 flex items-center justify-between px-4">
+            <h1 key={tab} className={`fade text-[22px] font-bold ${tab === 'contacts' || tab === 'settings' ? 'flex-1 text-center lg:text-left' : ''}`}>{tab === 'chats' ? 'Nimble' : NAV.find(n => n[0] === tab)![1]}</h1>
+            {tab === 'saved' && <Ic I={SquarePen} label="Новая заметка" onClick={() => openSaved()} />}
+            {tab === 'contacts' && <Ic I={UserPlus} label="Добавить контакт" onClick={addContact} />}
+          </div>
+          {tab !== 'settings' && <Find v={q} set={setQ} />}
+          <div key={tab} className="stg flex-1 overflow-auto overflow-x-hidden">
+            {tab === 'chats' && list.map(c => { const h = s.chats[c.id]; return <button key={c.id} onClick={() => openChat(c.id)} className={`w-full flex gap-3 px-4 py-3 text-left hover:bg-[#1A1A1D] ${cur === c.id ? 'lg:bg-[#1A1A1D]' : ''}`}><Av src={c.av} name={c.name} s={48} /><span className="flex-1 min-w-0"><b className="block text-[14px] font-semibold">{c.name}</b><span className="line-clamp-2 text-[13px] text-[#8E8E93]">{preview(h)}</span></span><span className="flex flex-col items-end gap-2 text-[12px] text-[#8E8E93] tabular-nums">{chatTime(h)}{P.badges && h.unread > 0 && <span className="w-5 h-5 rounded-full bg-[#636366] text-white pop grid place-items-center">{h.unread}</span>}</span></button>; })}
+            {tab === 'saved' && s.saved.filter(x => found(x.t + (x.file || ''))).map(x => <button key={x.id} onClick={() => openSaved()} className="w-[calc(100%-16px)] mx-2 mb-1 flex items-center gap-4 p-3 rounded-xl bg-[#1A1A1D] text-left"><Bookmark size={30} strokeWidth={1.6} className="text-[#8E8E93] shrink-0" /><span className="flex-1 min-w-0"><b className="block truncate text-[14px]">{x.t || x.file || 'Фото'}</b><span className="text-[12px] text-[#8E8E93]">Сохранено {x.time}</span></span><span className="text-[12px] text-[#8E8E93] tabular-nums">{x.time}</span></button>)}
+            {tab === 'contacts' && s.contacts.filter(c => found(c.name)).map(c => <button key={c.id} onClick={() => openChat(c.id)} className="w-[calc(100%-16px)] mx-2 flex items-center gap-4 p-2.5 rounded-xl text-left hover:bg-[#1A1A1D]"><Av src={c.av} name={c.name} s={52} /><span><b className="block font-medium text-[15px]">{c.name}</b><Status st={c.st} /></span></button>)}
+            {tab === 'settings' && <div className="px-3">
+              <button onClick={() => { setPanel('profile'); setOpen(true); }} className="lg:hidden w-full flex items-center gap-4 p-3 mb-3 rounded-2xl bg-[#1A1A1D] text-left">{me}<span className="flex-1"><b className="block text-lg">{s.name}</b>{P.online && <Status st="онлайн" />}</span><ChevronRight className="text-[#8E8E93]" /></button>
+              <div className="max-lg:bg-[#1A1A1D] rounded-2xl overflow-hidden mb-3">{SET.map(([k, l, I]) => <Row key={k} I={I} label={l} className={`lg:rounded-xl ${panel === k ? 'lg:bg-[#222226]' : ''}`} onClick={() => { setPanel(k); setOpen(true); }} />)}</div>
+              <div className="lg:hidden"><Card><Row I={LogOut} label="Выйти из аккаунта" className="text-[#FF453A]" onClick={logout}><span /></Row></Card></div>
+            </div>}
+          </div>
+        </aside>
+
+        <main className={`${open && !info ? 'flex' : 'hidden lg:flex'} flex-1 flex-col min-w-0 min-h-0 overflow-hidden`}><div key={tab + cur + open} className="scr flex-1 flex flex-col min-w-0 min-h-0">
+          {tab === 'chats' && <>
+            <header className="h-[76px] shrink-0 flex items-center gap-2 px-3 lg:px-4 border-b border-[#262629] relative">
+              <Ic I={ChevronLeft} label="Назад" onClick={() => setOpen(false)} className="lg:!hidden" />
+              <button className="flex items-center gap-3 flex-1 min-w-0 text-left" onClick={() => setInfo(true)}><Av src={person.av} name={person.name} /><span><b className="block truncate">{person.name}</b><span className="text-[13px] text-[#8E8E93]">{person.st}</span></span></button>
+              <Ic I={Search} label="Поиск в чате" onClick={() => setInChat(inChat === null ? '' : null)} />
+              <Ic I={Phone} label="Позвонить" onClick={() => !chat.blocked && setCall(true)} />
+              <Ic I={MoreVertical} label="Меню" onClick={() => setMenu(!menu)} />
+              <Show when={menu} cls="stg origin-top-right absolute right-3 top-16 z-10 w-48 rounded-xl bg-[#1A1A1D] border border-[#2C2C30] py-1 text-[14px]">{() => <>
+                <button className="w-full text-left px-4 py-2.5 hover:bg-[#222226]" onClick={() => { setMenu(false); setInfo(true); }}>Открыть профиль</button>
+                <button className="w-full text-left px-4 py-2.5 hover:bg-[#222226]" onClick={() => { setMenu(false); setModal({ title: 'Очистить чат?', note: 'Сообщения будут удалены.', ok: () => vanish(-1, () => upChat(cur, () => ({ msgs: [], preview: undefined }))) }); }}>Очистить чат</button>
+              </>}</Show>
+            </header>
+            <Show when={inChat !== null} cls="origin-top pt-3">{() => <Find v={inChat} set={setInChat} />}</Show>
+            <div className="flex-1 overflow-auto p-4 space-y-3">{chat.msgs.filter(x => !inChat || x.t.toLowerCase().includes(inChat.toLowerCase())).map(x => bubble(x))}{typing === cur && !chat.blocked && <div aria-label="Печатает" className="typing pop flex gap-1 w-fit px-4 py-4 rounded-2xl bg-[#1A1A1D]">{[0, 1, 2].map(i => <i key={i} className="w-1.5 h-1.5 rounded-full bg-[#8E8E93]" style={{ animationDelay: i * .15 + 's' }} />)}</div>}<div ref={end} /></div>
+            {chat.blocked ? <button onClick={() => upChat(cur, () => ({ blocked: false }))} className="rise p-5 border-t border-[#262629] text-sm text-[#8E8E93]">Собеседник заблокирован. <b className="text-[#F5F5F7]">Разблокировать</b></button> : composer}
+          </>}
+          {tab === 'saved' && (open ? <>
+            <Head title={filter ? `Избранное: ${person.name}` : 'Избранное'} back={() => { setOpen(false); setFilter(''); }} />
+            <div className="flex-1 overflow-auto p-4 space-y-3 flex flex-col">{savedShown.length ? savedShown.map(x => bubble(x, true)) : <Empty I={Bookmark} title="Избранное" text="Сохраняйте сообщения, фото и ссылки, чтобы не потерять их" />}<div ref={end} /></div>{composer}
+          </> : <Empty I={Bookmark} title="Избранное" text="Сохраняйте сообщения, фото и ссылки, чтобы не потерять их" />)}
+          {tab === 'contacts' && <Empty I={Users} title="Контакты" text="Здесь будут ваши друзья и знакомые" />}
+          {tab === 'settings' && <><Head title={SET.find(x => x[0] === panel)![1]} back={() => { setOpen(false); setPanel('profile'); }} /><div className="flex-1 overflow-auto px-4 lg:px-8 py-4"><div key={panel} className="stg max-w-2xl">{panelBody}</div></div></>}
+        </div></main>
+
+        {tab === 'chats' && <section key={cur} className={`scr ${info ? 'flex' : 'hidden lg:flex'} flex-col items-center flex-1 lg:flex-none lg:w-[280px] lg:border-l border-[#262629] overflow-auto`}>
+          <div className="lg:hidden w-full flex justify-between p-3"><Ic I={ChevronLeft} label="Назад" onClick={() => setInfo(false)} /><Ic I={MoreVertical} label="Открыть чат" onClick={() => setInfo(false)} /></div>
+          <div className="flex flex-col items-center lg:pt-16 mb-8">{profile}</div>
+          <div className="self-stretch mx-3 rounded-2xl overflow-hidden max-lg:bg-[#1A1A1D] max-lg:divide-y divide-[#262629]">{actions}</div>
+        </section>}
+
+        {!hideTabs && !info && <nav className="rise lg:hidden shrink-0 grid grid-cols-4 border-t border-[#262629] bg-[#111113]" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>{NAV.map(([k, l, I]) => <button key={k} aria-label={l} onClick={() => go(k)} className={`py-4 flex justify-center ${tab === k ? 'text-[#F5F5F7]' : 'text-[#8E8E93]'}`}><I size={24} strokeWidth={1.6} fill={tab === k && k !== 'settings' ? 'currentColor' : 'none'} /></button>)}</nav>}
+      </>}
+
+      <Show when={modal || call} cls="ov absolute inset-0 z-20 bg-black/70 grid place-items-center p-6">
+        {() => call ? <div className="w-72 rounded-2xl bg-[#1A1A1D] border border-[#2C2C30] p-6 flex flex-col items-center gap-3"><Av src={person.av} name={person.name} s={96} /><b className="text-lg">{person.name}</b><span className="text-[#8E8E93] tabular-nums">{sec < 3 ? 'Вызов…' : `Демо-звонок 00:${String((sec - 3) % 60).padStart(2, '0')}`}</span><button className={primary + ' mt-3'} onClick={() => setCall(false)}>Завершить</button></div>
+          : <form onSubmit={e => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem('v') as HTMLInputElement)?.value ?? ''; modal!.ok(v); setModal(null); }} className="w-full max-w-sm rounded-2xl bg-[#111113] border border-[#2C2C30] p-5">
+            <h3 className="font-semibold mb-3">{modal!.title}</h3>{modal!.note && <p className="text-sm text-[#8E8E93] mb-4">{modal!.note}</p>}
+            {modal!.value !== undefined && <div className={field}><input name="v" autoFocus type={modal!.type || 'text'} defaultValue={modal!.value} className={inp} /></div>}
+            <div className="flex gap-3"><button type="button" className={second + ' flex-1'} onClick={() => setModal(null)}>Отмена</button><button className={primary + ' flex-1 !h-12'}>Готово</button></div>
+          </form>}
+      </Show>
+    </div>
+  </div>;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);})();</script>
+<script>const s=document.createElement("script");s.textContent=Babel.transform(document.getElementById("src").textContent,{filename:"a.tsx",presets:["react","typescript"]}).code;document.body.appendChild(s)</script></body></html>
